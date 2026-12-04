@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: make lint
+      - run: go test -race ./...
+      - run: go build ./...
+      - run: go mod tidy -diff
+      - run: ruby -c .github/scripts/homebrew.rb
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: v2.20.0
+          install-only: true
+      - name: Check release packaging
+        run: |
+          goreleaser check
+          goreleaser release --snapshot --clean
+          version=$(jq -r .version dist/metadata.json)
+          ruby .github/scripts/homebrew.rb "$version" dist "$RUNNER_TEMP/venik.rb"
+          ruby -c "$RUNNER_TEMP/venik.rb"

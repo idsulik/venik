@@ -1,0 +1,10 @@
+/venik
+dist/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.DS_Store
+*.out
+coverage.*
+*.test

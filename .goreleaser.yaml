@@ -1,0 +1,38 @@
+version: 2
+project_name: venik
+
+before:
+  hooks:
+    - go test ./...
+
+builds:
+  - id: venik
+    main: ./cmd/venik
+    binary: venik
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin]
+    goarch: [arm64, amd64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - id: venik
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - skills/venik/SKILL.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+
+release:
+  github:
+    owner: idsulik
+    name: venik
+  prerelease: auto

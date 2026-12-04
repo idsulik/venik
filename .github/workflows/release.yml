@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: check
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: v2.20.0
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Generate Homebrew formula
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: ruby .github/scripts/homebrew.rb "${GITHUB_REF_NAME#v}" dist "$RUNNER_TEMP/venik.rb"
+      - name: Update Homebrew formula
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/contents/Formula/venik.rb"
+          args=(-f "message=Update Homebrew formula for $GITHUB_REF_NAME"
+                -f "content=$(base64 < "$RUNNER_TEMP/venik.rb")")
+          if sha=$(gh api "$endpoint" --jq .sha 2>/dev/null); then
+            args+=(-f "sha=$sha")
+          fi
+          gh api --method PUT "$endpoint" "${args[@]}" --silent

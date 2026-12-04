@@ -1,0 +1,260 @@
+[
+  {
+    "id": "uv-cache",
+    "title": "uv cache",
+    "path_cmd": ["uv", "cache", "dir"],
+    "paths": ["~/.cache/uv"],
+    "safety": "safe",
+    "why": "Downloaded and built Python packages; uv re-downloads what it needs.",
+    "how": "uv cache clean   (or `uv cache prune` to drop only unused entries)",
+    "command": "uv cache clean"
+  },
+  {
+    "id": "npm-cache",
+    "title": "npm cache",
+    "path_cmd": ["npm", "config", "get", "cache"],
+    "paths": ["~/.npm"],
+    "safety": "safe",
+    "why": "npm's download cache (_cacache) plus npx installs and logs; npm refills it on demand.",
+    "how": "npm cache clean --force   (npx installs: rm -rf ~/.npm/_npx)",
+    "command": "npm cache clean --force"
+  },
+  {
+    "id": "pnpm-store",
+    "title": "pnpm content-addressable store",
+    "path_cmd": ["pnpm", "store", "path"],
+    "paths": ["~/Library/pnpm/store"],
+    "safety": "safe",
+    "why": "Packages are hard-linked into projects' node_modules; pruning removes only packages no project references, so it frees less than the store size.",
+    "how": "pnpm store prune",
+    "command": "pnpm store prune"
+  },
+  {
+    "id": "yarn-cache",
+    "title": "Yarn cache",
+    "path_cmd": ["yarn", "cache", "dir"],
+    "paths": ["~/Library/Caches/Yarn", "~/.yarn/berry/cache"],
+    "safety": "safe",
+    "why": "Yarn's package download cache; refilled on the next install.",
+    "how": "yarn cache clean",
+    "command": "yarn cache clean"
+  },
+  {
+    "id": "pip-cache",
+    "title": "pip cache",
+    "path_cmd": ["pip3", "cache", "dir"],
+    "paths": ["~/Library/Caches/pip"],
+    "safety": "safe",
+    "why": "pip's wheel and HTTP cache.",
+    "how": "pip3 cache purge",
+    "command": "pip3 cache purge"
+  },
+  {
+    "id": "go-build-cache",
+    "title": "Go build cache",
+    "path_cmd": ["go", "env", "GOCACHE"],
+    "paths": ["~/Library/Caches/go-build"],
+    "safety": "safe",
+    "why": "Compiled package cache; the next build is slower once, then it refills.",
+    "how": "go clean -cache",
+    "command": "go clean -cache"
+  },
+  {
+    "id": "go-mod-cache",
+    "title": "Go module cache",
+    "path_cmd": ["go", "env", "GOMODCACHE"],
+    "paths": ["~/go/pkg/mod"],
+    "safety": "review",
+    "why": "Downloaded module sources for all projects; offline builds need it and everything is re-downloaded after cleaning. Files are read-only, so plain rm -rf fails.",
+    "how": "go clean -modcache",
+    "command": "go clean -modcache"
+  },
+  {
+    "id": "gradle-caches",
+    "title": "Gradle caches",
+    "paths": ["~/.gradle/caches"],
+    "safety": "safe",
+    "why": "Downloaded dependencies and build caches of Gradle; re-downloaded on the next build.",
+    "how": "rm -rf ~/.gradle/caches   (with Gradle daemons stopped: ./gradlew --stop)",
+    "command": "rm -rf {path}"
+  },
+  {
+    "id": "maven-repository",
+    "title": "Maven local repository",
+    "paths": ["~/.m2/repository"],
+    "safety": "review",
+    "why": "Downloaded Maven artifacts; locally installed (mvn install) artifacts would be lost.",
+    "how": "rm -rf ~/.m2/repository",
+    "command": "rm -rf {path}"
+  },
+  {
+    "id": "cargo-registry",
+    "title": "Cargo registry cache",
+    "paths": ["~/.cargo/registry/cache", "~/.cargo/registry/src"],
+    "safety": "safe",
+    "why": "Downloaded crate archives and their unpacked sources; Cargo re-downloads them.",
+    "how": "rm -rf ~/.cargo/registry/cache ~/.cargo/registry/src",
+    "command": "rm -rf ~/.cargo/registry/cache ~/.cargo/registry/src"
+  },
+  {
+    "id": "playwright-browsers",
+    "title": "Playwright browsers",
+    "paths": ["~/Library/Caches/ms-playwright"],
+    "safety": "safe",
+    "why": "Browser builds downloaded by Playwright, often several versions; projects reinstall the version they need.",
+    "how": "npx playwright uninstall --all   (then `npx playwright install` in projects that need it)",
+    "command": "npx playwright uninstall --all"
+  },
+  {
+    "id": "puppeteer-browsers",
+    "title": "Puppeteer browsers",
+    "paths": ["~/.cache/puppeteer"],
+    "safety": "safe",
+    "why": "Chrome builds downloaded by Puppeteer.",
+    "how": "rm -rf ~/.cache/puppeteer",
+    "command": "rm -rf {path}"
+  },
+  {
+    "id": "chrome-on-device-model",
+    "title": "Chrome on-device AI model (Gemini Nano)",
+    "paths": ["~/Library/Application Support/Google/Chrome/OptGuideOnDeviceModel"],
+    "safety": "safe",
+    "why": "Model weights Chrome downloads for its built-in AI features. Deleting the folder alone does not help: Chrome downloads it again while the feature is on.",
+    "how": "Chrome > Settings > System > turn off On-device AI (or chrome://flags/#optimization-guide-on-device-model > Disabled), restart Chrome; it then removes the model. The folder is protected by macOS: delete it by hand only from Finder or a terminal with Full Disk Access"
+  },
+  {
+    "id": "chrome-site-storage",
+    "title": "Chrome site offline storage (Service Worker cache)",
+    "paths": ["~/Library/Application Support/Google/Chrome/*/Service Worker/CacheStorage"],
+    "min_size": "200M",
+    "each_match": true,
+    "safety": "safe",
+    "why": "Offline caches that websites and web apps keep per Chrome profile; sites refill them as needed, the first visit is just slower. Logins and history are not stored here.",
+    "how": "In this profile open chrome://settings/content/all, sort by data stored and delete data of the largest sites (or quit Chrome and remove {path})",
+    "command": "rm -rf {path}"
+  },
+  {
+    "id": "chrome-http-cache",
+    "title": "Chrome HTTP cache",
+    "paths": ["~/Library/Caches/Google/Chrome"],
+    "min_size": "200M",
+    "safety": "safe",
+    "why": "Cached pages, images and scripts for all Chrome profiles; Chrome refills it while browsing.",
+    "how": "chrome://settings/clearBrowserData > Cached images and files (per profile), or quit Chrome and remove {path}",
+    "command": "rm -rf {path}"
+  },
+  {
+    "id": "huggingface-cache",
+    "title": "Hugging Face cache",
+    "paths": ["~/.cache/huggingface"],
+    "safety": "review",
+    "why": "Downloaded models and datasets; large, but re-downloading may take long.",
+    "how": "huggingface-cli delete-cache   (interactive selection)"
+  },
+  {
+    "id": "cocoapods-cache",
+    "title": "CocoaPods cache",
+    "paths": ["~/Library/Caches/CocoaPods"],
+    "safety": "safe",
+    "why": "Downloaded pod sources; refilled on pod install.",
+    "how": "pod cache clean --all",
+    "command": "pod cache clean --all"
+  },
+  {
+    "id": "homebrew-cache",
+    "title": "Homebrew download cache",
+    "path_cmd": ["brew", "--cache"],
+    "paths": ["~/Library/Caches/Homebrew"],
+    "safety": "safe",
+    "why": "Downloaded bottles and source archives of installed and old versions.",
+    "how": "brew cleanup -s   (or `brew cleanup --prune=all`)",
+    "command": "brew cleanup -s"
+  },
+  {
+    "id": "xcode-derived-data",
+    "title": "Xcode DerivedData",
+    "paths": ["~/Library/Developer/Xcode/DerivedData"],
+    "safety": "safe",
+    "why": "Build products and indexes; Xcode rebuilds them (first build is slower).",
+    "how": "rm -rf ~/Library/Developer/Xcode/DerivedData/*   (Xcode closed)",
+    "command": "rm -rf {path}"
+  },
+  {
+    "id": "xcode-device-support",
+    "title": "Old Xcode device support files",
+    "paths": ["~/Library/Developer/Xcode/*DeviceSupport/*"],
+    "older_than": "180d",
+    "each_match": true,
+    "safety": "safe",
+    "why": "Debug symbols copied from a device OS version; recreated when a device with that version is connected.",
+    "how": "rm -rf {path}",
+    "command": "rm -rf {path}"
+  },
+  {
+    "id": "xcode-archives",
+    "title": "Xcode archives",
+    "paths": ["~/Library/Developer/Xcode/Archives"],
+    "safety": "review",
+    "why": "Archived app builds with dSYMs; needed to symbolicate crash reports of released versions.",
+    "how": "Xcode > Window > Organizer > Archives: delete old ones"
+  },
+  {
+    "id": "simulator-dyld-cache",
+    "title": "Simulator dyld shared caches",
+    "paths": ["/Library/Developer/CoreSimulator/Caches/dyld/*"],
+    "each_match": true,
+    "safety": "review",
+    "why": "dyld shared caches built per simulator runtime build; caches of deleted runtimes stay behind. A missing cache is rebuilt on the next simulator boot.",
+    "how": "sudo rm -rf {path}   (Simulator closed; keep the one for the runtime you use)",
+    "command": "sudo rm -rf {path}"
+  },
+  {
+    "id": "ios-backups",
+    "title": "iPhone/iPad backup",
+    "paths": ["~/Library/Application Support/MobileSync/Backup/*"],
+    "each_match": true,
+    "safety": "risky",
+    "why": "Local device backups; the only copy of the device data unless you also use iCloud backup.",
+    "how": "Finder > (device) > Manage Backups: delete old ones"
+  },
+  {
+    "id": "jetbrains-old-caches",
+    "title": "JetBrains IDE caches not used for a while",
+    "paths": ["~/Library/Caches/JetBrains/*"],
+    "older_than": "90d",
+    "each_match": true,
+    "safety": "safe",
+    "why": "Caches of an IDE version that has not run recently (usually an upgraded-from version).",
+    "how": "rm -rf {path}",
+    "command": "rm -rf {path}"
+  },
+  {
+    "id": "updater-leftovers",
+    "title": "App updater leftovers (Squirrel/ShipIt, Electron updaters)",
+    "paths": ["~/Library/Caches/*.ShipIt", "~/Library/Caches/*-updater", "~/Library/Application Support/Caches/*-updater"],
+    "each_match": true,
+    "safety": "safe",
+    "why": "Downloaded update packages kept by Electron/Squirrel apps after updating; the app downloads a fresh one when needed.",
+    "how": "rm -rf {path}   (with the app not updating right now)",
+    "command": "rm -rf {path}"
+  },
+  {
+    "id": "stale-tmp",
+    "title": "Stale temporary files",
+    "paths": ["/private/tmp/*", "$TMPDIR/*"],
+    "older_than": "7d",
+    "each_match": true,
+    "safety": "review",
+    "why": "Top-level temp entries nobody modified for a week: usually left behind by crashed or finished tools. macOS cleans /private/tmp only on reboot.",
+    "how": "rm -rf {path}   (if no running program uses it)",
+    "command": "rm -rf {path}"
+  },
+  {
+    "id": "trash",
+    "title": "Trash",
+    "paths": ["~/.Trash"],
+    "safety": "review",
+    "why": "Deleted files still occupy space until the Trash is emptied.",
+    "how": "Finder > Empty Trash"
+  }
+]
