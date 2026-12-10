@@ -7,6 +7,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -16,7 +17,7 @@ import (
 
 // All returns every code rule.
 func All() []suggest.Rule {
-	return []suggest.Rule{
+	all := []suggest.Rule{
 		SimRuntimes{},
 		SimUnavailable{},
 		BrewOrphans{},
@@ -30,6 +31,26 @@ func All() []suggest.Rule {
 		ClaudeDesktop{},
 		AISessions{},
 	}
+	for i, rule := range all {
+		switch rule.ID() {
+		case "simulator-runtimes", "simulator-unavailable-devices", "app-leftovers", "code-sign-clones", "claude-desktop":
+			all[i] = platformRule{Rule: rule, platforms: []string{"darwin"}}
+		}
+	}
+	return all
+}
+
+type platformRule struct {
+	suggest.Rule
+	platforms []string
+}
+
+func (r platformRule) Title() string { return r.Rule.(suggest.Titled).Title() }
+func (r platformRule) Check(ctx context.Context, env *suggest.Env) ([]suggest.Suggestion, error) {
+	if !slices.Contains(r.platforms, env.OS()) {
+		return nil, nil
+	}
+	return r.Rule.Check(ctx, env)
 }
 
 // listDir returns the names in dir (sorted), or nil.

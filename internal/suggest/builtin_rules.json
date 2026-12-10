@@ -1,6 +1,7 @@
 [
   {
     "id": "uv-cache",
+    "paths_by_os": {"linux": ["$XDG_CACHE_HOME/uv"]},
     "title": "uv cache",
     "path_cmd": ["uv", "cache", "dir"],
     "paths": ["~/.cache/uv"],
@@ -21,6 +22,7 @@
   },
   {
     "id": "pnpm-store",
+    "paths_by_os": {"linux": ["$XDG_DATA_HOME/pnpm/store"]},
     "title": "pnpm content-addressable store",
     "path_cmd": ["pnpm", "store", "path"],
     "paths": ["~/Library/pnpm/store"],
@@ -31,6 +33,7 @@
   },
   {
     "id": "yarn-cache",
+    "paths_by_os": {"linux": ["$XDG_CACHE_HOME/yarn", "~/.yarn/berry/cache"]},
     "title": "Yarn cache",
     "path_cmd": ["yarn", "cache", "dir"],
     "paths": ["~/Library/Caches/Yarn", "~/.yarn/berry/cache"],
@@ -41,6 +44,7 @@
   },
   {
     "id": "pip-cache",
+    "paths_by_os": {"linux": ["$XDG_CACHE_HOME/pip"]},
     "title": "pip cache",
     "path_cmd": ["pip3", "cache", "dir"],
     "paths": ["~/Library/Caches/pip"],
@@ -51,6 +55,7 @@
   },
   {
     "id": "go-build-cache",
+    "paths_by_os": {"linux": ["$XDG_CACHE_HOME/go-build"]},
     "title": "Go build cache",
     "path_cmd": ["go", "env", "GOCACHE"],
     "paths": ["~/Library/Caches/go-build"],
@@ -98,6 +103,7 @@
   },
   {
     "id": "playwright-browsers",
+    "paths_by_os": {"linux": ["$XDG_CACHE_HOME/ms-playwright"]},
     "title": "Playwright browsers",
     "paths": ["~/Library/Caches/ms-playwright"],
     "safety": "safe",
@@ -107,6 +113,7 @@
   },
   {
     "id": "puppeteer-browsers",
+    "paths_by_os": {"linux": ["$XDG_CACHE_HOME/puppeteer"]},
     "title": "Puppeteer browsers",
     "paths": ["~/.cache/puppeteer"],
     "safety": "safe",
@@ -116,14 +123,16 @@
   },
   {
     "id": "chrome-on-device-model",
+    "paths_by_os": {"linux": ["$XDG_CONFIG_HOME/google-chrome/OptGuideOnDeviceModel"]},
     "title": "Chrome on-device AI model (Gemini Nano)",
     "paths": ["~/Library/Application Support/Google/Chrome/OptGuideOnDeviceModel"],
     "safety": "safe",
     "why": "Model weights Chrome downloads for its built-in AI features. Deleting the folder alone does not help: Chrome downloads it again while the feature is on.",
-    "how": "Chrome > Settings > System > turn off On-device AI (or chrome://flags/#optimization-guide-on-device-model > Disabled), restart Chrome; it then removes the model. The folder is protected by macOS: delete it by hand only from Finder or a terminal with Full Disk Access"
+    "how": "Chrome > Settings > System > turn off On-device AI (or chrome://flags/#optimization-guide-on-device-model > Disabled), restart Chrome; it then removes the model. On macOS this folder may require Full Disk Access to remove"
   },
   {
     "id": "chrome-site-storage",
+    "paths_by_os": {"linux": ["$XDG_CONFIG_HOME/google-chrome/*/Service Worker/CacheStorage"]},
     "title": "Chrome site offline storage (Service Worker cache)",
     "paths": ["~/Library/Application Support/Google/Chrome/*/Service Worker/CacheStorage"],
     "min_size": "200M",
@@ -135,6 +144,7 @@
   },
   {
     "id": "chrome-http-cache",
+    "paths_by_os": {"linux": ["$XDG_CACHE_HOME/google-chrome"]},
     "title": "Chrome HTTP cache",
     "paths": ["~/Library/Caches/Google/Chrome"],
     "min_size": "200M",
@@ -145,6 +155,7 @@
   },
   {
     "id": "huggingface-cache",
+    "paths_by_os": {"linux": ["$XDG_CACHE_HOME/huggingface"]},
     "title": "Hugging Face cache",
     "paths": ["~/.cache/huggingface"],
     "safety": "review",
@@ -153,6 +164,7 @@
   },
   {
     "id": "cocoapods-cache",
+    "platforms": ["darwin"],
     "title": "CocoaPods cache",
     "paths": ["~/Library/Caches/CocoaPods"],
     "safety": "safe",
@@ -162,6 +174,7 @@
   },
   {
     "id": "homebrew-cache",
+    "paths_by_os": {"linux": ["$XDG_CACHE_HOME/Homebrew"]},
     "title": "Homebrew download cache",
     "path_cmd": ["brew", "--cache"],
     "paths": ["~/Library/Caches/Homebrew"],
@@ -172,6 +185,7 @@
   },
   {
     "id": "xcode-derived-data",
+    "platforms": ["darwin"],
     "title": "Xcode DerivedData",
     "paths": ["~/Library/Developer/Xcode/DerivedData"],
     "safety": "safe",
@@ -181,6 +195,7 @@
   },
   {
     "id": "xcode-device-support",
+    "platforms": ["darwin"],
     "title": "Old Xcode device support files",
     "paths": ["~/Library/Developer/Xcode/*DeviceSupport/*"],
     "older_than": "180d",
@@ -192,6 +207,7 @@
   },
   {
     "id": "xcode-archives",
+    "platforms": ["darwin"],
     "title": "Xcode archives",
     "paths": ["~/Library/Developer/Xcode/Archives"],
     "safety": "review",
@@ -200,6 +216,7 @@
   },
   {
     "id": "simulator-dyld-cache",
+    "platforms": ["darwin"],
     "title": "Simulator dyld shared caches",
     "paths": ["/Library/Developer/CoreSimulator/Caches/dyld/*"],
     "each_match": true,
@@ -210,6 +227,7 @@
   },
   {
     "id": "ios-backups",
+    "platforms": ["darwin"],
     "title": "iPhone/iPad backup",
     "paths": ["~/Library/Application Support/MobileSync/Backup/*"],
     "each_match": true,
@@ -219,6 +237,7 @@
   },
   {
     "id": "jetbrains-old-caches",
+    "paths_by_os": {"linux": ["$XDG_CACHE_HOME/JetBrains/*"]},
     "title": "JetBrains IDE caches not used for a while",
     "paths": ["~/Library/Caches/JetBrains/*"],
     "older_than": "90d",
@@ -230,6 +249,7 @@
   },
   {
     "id": "updater-leftovers",
+    "platforms": ["darwin"],
     "title": "App updater leftovers (Squirrel/ShipIt, Electron updaters)",
     "paths": ["~/Library/Caches/*.ShipIt", "~/Library/Caches/*-updater", "~/Library/Application Support/Caches/*-updater"],
     "each_match": true,
@@ -240,21 +260,23 @@
   },
   {
     "id": "stale-tmp",
+    "paths_by_os": {"linux": ["/tmp/*", "/var/tmp/*", "$TMPDIR/*"]},
     "title": "Stale temporary files",
     "paths": ["/private/tmp/*", "$TMPDIR/*"],
     "older_than": "7d",
     "each_match": true,
     "safety": "review",
-    "why": "Top-level temp entries nobody modified for a week: usually left behind by crashed or finished tools. macOS cleans /private/tmp only on reboot.",
+    "why": "Top-level temp entries nobody modified for a week: possibly left behind by crashed or finished tools; old files may still be in use.",
     "how": "rm -rf {path}   (if no running program uses it)",
     "command": "rm -rf {path}"
   },
   {
     "id": "trash",
+    "paths_by_os": {"linux": ["$XDG_DATA_HOME/Trash"]},
     "title": "Trash",
     "paths": ["~/.Trash"],
     "safety": "review",
     "why": "Deleted files still occupy space until the Trash is emptied.",
-    "how": "Finder > Empty Trash"
+    "how": "Empty Trash using your file manager"
   }
 ]

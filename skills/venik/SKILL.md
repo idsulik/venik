@@ -1,9 +1,9 @@
 ---
 name: venik
-description: Find what takes disk space on macOS and propose cleanups with the venik CLI. Use for disk usage, low disk space, large caches, Docker.raw, simulators, forgotten git worktrees, and disk growth over time.
+description: Find what takes disk space on macOS and Linux and propose cleanups with the venik CLI. Use for disk usage, low disk space, large caches, Docker.raw, simulators, forgotten git worktrees, and disk growth over time.
 ---
 
-# venik: disk usage analysis and cleanup suggestions (macOS)
+# venik: disk usage analysis and cleanup suggestions (macOS and Linux)
 
 `venik` is a read-only analyzer. It never deletes anything; you propose,
 the user decides. Every command supports `--json`: prefer it and parse the
@@ -13,7 +13,7 @@ output instead of scraping text.
 
 1. **Overview** — `venik status --json`
    - `volumes[]`: `free`, `total`, `used_pct` per volume (bytes).
-   - `full_disk_access.likely_missing`: if true, sizes under `~/Library`
+   - On macOS, `full_disk_access.likely_missing`: if true, sizes under `~/Library`
      are lower bounds; tell the user to grant Full Disk Access to the terminal.
    - `time_machine_local_snapshots`, `locations[]` (tmp, caches, DerivedData,
      simulators, trash, downloads), `docker` (`system_df[]` with
@@ -43,6 +43,9 @@ output instead of scraping text.
   bytes: deleting a "6 GiB" APFS clone may free ~0 because its blocks are
   shared. Quote `reclaimable` when it differs from `size`; check
   `stats.reclaimable_known` for scans and a non-null value for suggestions.
+  On Linux, `stats.reclaimable_known` is always false: allocated size is an
+  estimate, and reflinks/snapshots may retain blocks. macOS-only status fields
+  are empty or unavailable on Linux.
   Directory estimates can undercount shared blocks freed by deleting all
   clones together. Time Machine retention is not measured and can delay
   space recovery; other hard links can also keep blocks allocated.

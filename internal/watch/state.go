@@ -1,5 +1,5 @@
 // Package watch implements low-space checks, notification debouncing,
-// macOS notifications and launchd plist generation.
+// desktop notifications and background scheduler file generation.
 package watch
 
 import (

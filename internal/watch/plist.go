@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/idsulik/venik/internal/paths"
 )
 
 // Job labels.
@@ -36,14 +38,8 @@ func LaunchAgentsDir() (string, error) {
 	return filepath.Join(home, "Library", "LaunchAgents"), nil
 }
 
-// LogDir returns ~/Library/Logs/venik.
-func LogDir() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(home, "Library", "Logs", "venik"), nil
-}
+// LogDir returns the platform user log directory.
+func LogDir() (string, error) { return paths.LogDir() }
 
 // PlistPath returns where a job's plist lives.
 func PlistPath(label string) (string, error) {

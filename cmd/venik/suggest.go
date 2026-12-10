@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -236,8 +237,12 @@ func realEnv(minSize int64) (*suggest.Env, error) {
 		if fi, err := os.Stat(filepath.Join(home, "Development")); err == nil && fi.IsDir() {
 			wtRoots = append(wtRoots, filepath.Join(home, "Development"))
 		}
-		wtRoots = append(wtRoots, "/private/tmp")
-		if t := os.Getenv("TMPDIR"); t != "" {
+		if runtime.GOOS == "linux" {
+			wtRoots = append(wtRoots, os.TempDir())
+		} else {
+			wtRoots = append(wtRoots, "/private/tmp")
+		}
+		if t := os.Getenv("TMPDIR"); runtime.GOOS == "darwin" && t != "" {
 			if r, err := filepath.EvalSymlinks(t); err == nil {
 				t = r
 			}

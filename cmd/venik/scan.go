@@ -9,11 +9,11 @@ import (
 
 	"github.com/idsulik/venik/internal/config"
 	"github.com/idsulik/venik/internal/explain"
-	"github.com/idsulik/venik/internal/macos"
 	"github.com/idsulik/venik/internal/render"
 	"github.com/idsulik/venik/internal/scan"
 	"github.com/idsulik/venik/internal/size"
 	"github.com/idsulik/venik/internal/store"
+	"github.com/idsulik/venik/internal/system"
 )
 
 type scanFlags struct {
@@ -190,7 +190,7 @@ func saveSnapshot(res *scan.Result, o *scanOpts) (*store.Snapshot, error) {
 		return nil, err
 	}
 	defer st.Close()
-	vol, err := macos.Statfs(res.Root)
+	vol, err := system.Statfs(res.Root)
 	if err != nil {
 		warnf("statfs %s: %v", res.Root, err)
 	}

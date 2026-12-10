@@ -11,7 +11,11 @@ permissions:
 
 jobs:
   check:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -25,10 +29,12 @@ jobs:
       - run: go mod tidy -diff
       - run: ruby -c .github/scripts/homebrew.rb
       - uses: goreleaser/goreleaser-action@v7
+        if: runner.os == 'macOS'
         with:
           version: v2.20.0
           install-only: true
       - name: Check release packaging
+        if: runner.os == 'macOS'
         run: |
           goreleaser check
           goreleaser release --snapshot --clean

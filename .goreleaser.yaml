@@ -11,7 +11,7 @@ builds:
     binary: venik
     env:
       - CGO_ENABLED=0
-    goos: [darwin]
+    goos: [darwin, linux]
     goarch: [arm64, amd64]
     flags: [-trimpath]
     ldflags:
@@ -24,6 +24,17 @@ archives:
     files:
       - README.md
       - skills/venik/SKILL.md
+
+nfpms:
+  - id: venik-deb
+    ids: [venik]
+    package_name: venik
+    section: utils
+    formats: [deb]
+    bindir: /usr/bin
+    homepage: https://github.com/idsulik/venik
+    maintainer: idsulik
+    description: Disk usage analyzer, cleanup suggestions and growth tracking.
 
 checksum:
   name_template: checksums.txt

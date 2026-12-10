@@ -43,6 +43,9 @@ func (Docker) Check(ctx context.Context, env *suggest.Env) ([]suggest.Suggestion
 			Evidence: []string{fmt.Sprintf("docker system df: %s, %d total, %d active, %s reclaimable", r.SizeText, r.TotalCount, r.Active, r.ReclaimText)},
 		})
 	}
+	if env.OS() != "darwin" {
+		return res, nil
+	}
 	for _, img := range docker.RawImages(env.Home) {
 		if img.Allocated < env.MinSize {
 			continue

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -77,7 +78,12 @@ func TestPaths(t *testing.T) {
 	if err != nil || !strings.HasSuffix(p, "Library/LaunchAgents/com.venik.watch.plist") {
 		t.Errorf("PlistPath = %s, %v", p, err)
 	}
-	if d, err := LogDir(); err != nil || !strings.HasSuffix(d, "Library/Logs/venik") {
+	suffix := "Library/Logs/venik"
+	if runtime.GOOS == "linux" {
+		t.Setenv("XDG_STATE_HOME", "")
+		suffix = ".local/state/venik"
+	}
+	if d, err := LogDir(); err != nil || !strings.HasSuffix(d, suffix) {
 		t.Errorf("LogDir = %s, %v", d, err)
 	}
 }

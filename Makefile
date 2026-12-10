@@ -3,7 +3,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 GO      ?= go
 
-.PHONY: build install test cover lint clean
+.PHONY: build install test cover lint clean dist
 
 build: ## build ./venik
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o venik ./cmd/venik
@@ -25,3 +25,7 @@ lint: ## gofmt (must be clean) + go vet
 clean: ## remove build outputs (binary, coverage, GoReleaser dist/)
 	rm -f venik coverage.out
 	rm -rf dist
+
+# GoReleaser produces macOS/Linux archives, Debian packages and checksums.
+dist:
+	goreleaser release --snapshot --clean

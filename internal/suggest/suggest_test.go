@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -44,7 +45,7 @@ func TestDeclarativeAggregate(t *testing.T) {
 	if len(s.Paths) != 2 || s.Paths[0] != cache || s.Paths[1] != alt { // ~/.cache/tool/sub is nested: dropped
 		t.Errorf("paths = %v", s.Paths)
 	}
-	if s.Size < 6000 || s.Reclaimable == nil || *s.Reclaimable != s.Size {
+	if s.Size < 6000 || (runtime.GOOS == "darwin" && (s.Reclaimable == nil || *s.Reclaimable != s.Size)) || (runtime.GOOS == "linux" && s.Reclaimable != nil) {
 		t.Errorf("size = %d reclaimable = %v", s.Size, s.Reclaimable)
 	}
 	if !strings.Contains(s.Evidence[0], "path from `tool cache dir`") || s.ID != "tool-cache" || s.Safety != suggest.Safe {
@@ -269,7 +270,7 @@ func TestScanMeasureFile(t *testing.T) {
 		t.Errorf("file measure = %+v, %v", m, err)
 	}
 	m, err = suggest.ScanMeasure(dir)
-	if err != nil || m.Size < 10000 || !m.ReclaimKnown {
+	if err != nil || m.Size < 10000 || m.ReclaimKnown != (runtime.GOOS == "darwin") {
 		t.Errorf("dir measure = %+v, %v", m, err)
 	}
 	if _, err := suggest.ScanMeasure(filepath.Join(dir, "missing")); err == nil {

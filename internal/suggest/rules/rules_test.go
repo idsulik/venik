@@ -341,6 +341,12 @@ func TestAndroid(t *testing.T) {
 
 func TestCodeSignClones(t *testing.T) {
 	env := st.Env(t, nil)
+	// Exercise the private-size evidence independently of the test host filesystem.
+	env.Measure = func(p string) (suggest.Measure, error) {
+		m, err := suggest.ScanMeasure(p)
+		m.ReclaimKnown, m.Reclaimable = true, m.Size
+		return m, err
+	}
 	folders := filepath.Join(env.Root, "var", "folders", "ab", "cd")
 	st.File(t, filepath.Join(folders, "X", "com.foo.code_sign_clone", "code_sign_clone.abc", "Foo.app", "bin"), 9000)
 	st.File(t, filepath.Join(folders, "X", "unrelated", "f"), 9000)

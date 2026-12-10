@@ -1,6 +1,6 @@
 # venik
 
-Disk usage analyzer for macOS. Find large files and directories, get cleanup
+Disk usage analyzer for macOS and Linux. Find large files and directories, get cleanup
 suggestions, and track disk growth with snapshots.
 
 venik never deletes files or runs cleanup commands. It shows what takes space,
@@ -8,12 +8,31 @@ why it might be removable, and how to clean it yourself.
 
 ## Install
 
-Requires macOS. After the first stable release, install the prebuilt binary:
+On macOS, install the prebuilt binary with Homebrew:
 
 ```sh
 brew tap idsulik/venik https://github.com/idsulik/venik
 brew install idsulik/venik/venik
 ```
+
+On Linux (Debian, Ubuntu and other distributions), download the
+`linux_amd64.tar.gz` or `linux_arm64.tar.gz` archive matching `uname -m`
+(`x86_64` → `amd64`, `aarch64` → `arm64`) from
+[Releases](https://github.com/idsulik/venik/releases). Verify it against
+`checksums.txt`, extract it, then install the binary:
+
+```sh
+tar -xzf venik_<version>_linux_<arch>.tar.gz
+sudo install -m 0755 venik /usr/local/bin/venik
+```
+
+Debian/Ubuntu packages are also generated for both architectures:
+
+```sh
+sudo apt install ./venik_<version>_linux_<arch>.deb
+```
+
+Prebuilt binaries do not require Go or a separate SQLite installation.
 
 Or build from source with Go 1.26.11 or later:
 
@@ -79,7 +98,10 @@ double counting. Unreadable directories are marked `partial`.
 Allocated size is similar to `du`. APFS clones can share blocks, so a large file
 may free little space when deleted. `reclaimable` estimates private bytes;
 `stats.reclaimable_known` indicates whether those measurements were available.
-Without them, allocated size is used as the estimate.
+Without them, allocated size is used as the estimate. Linux uses the portable
+scanner and always reports `reclaimable_known: false`; reflinks and filesystem
+snapshots are not measured. APFS, Time Machine, Full Disk Access and Xcode
+checks apply only to macOS. Linux suggestions use XDG cache/config/data paths.
 
 Deleting several clones together may free more than their combined private size.
 Time Machine retention is not measured, and other hard links can keep blocks
@@ -125,6 +147,9 @@ Missing tools are skipped; failed or timed-out checks are included in JSON.
 Custom rules go in `suggest.rules` in the config. See
 [built-in rules](internal/suggest/builtin_rules.json) for the format. A matching
 rule ID replaces the built-in rule; `suggest.disable` disables rules by ID.
+Rules can use `"platforms": ["linux"]` (or `["darwin"]`) and
+`"paths_by_os": {"linux": ["$XDG_CACHE_HOME/tool"]}` to select platform paths.
+On Linux the XDG variables in rule paths fall back to their standard defaults.
 
 ## Snapshots and growth
 
@@ -152,27 +177,43 @@ venik schedule run --root ~ --print-only
 venik watch install --dry-run
 ```
 
-`watch check` sends a macOS notification when free space is low. `--on-low scan`
+`watch check` sends a desktop notification when free space is low. On Linux,
+notifications require `notify-send` (Debian/Ubuntu: `libnotify-bin`) and an
+active desktop notification service. Use `--print-only` on servers. `--on-low scan`
 saves a snapshot instead; `--on-low both` scans and notifies. The default
 notification cooldown is six hours.
 
 `schedule run` saves snapshots, alerts on growth of at least `5G` per day, and
-prunes old snapshots. Its default roots are `~`, `/private/tmp`, and
-`/private/var/folders`. `--print-only` suppresses notifications and state updates;
+prunes old snapshots. Its default roots on macOS are `~`, `/private/tmp`, and
+`/private/var/folders`; on Linux they are `~` and the temporary directory
+(`$TMPDIR`, otherwise `/tmp`). `--print-only` suppresses notifications and state updates;
 scans still save snapshots, and scheduled runs still prune them.
 
-After installing a stable binary with `make install`, use `venik watch install`
-to write launchd agents: free-space checks every 30 minutes and snapshots daily
-at 03:00. Review and run the printed `launchctl` commands to load them.
-`venik watch uninstall` removes the plist files and prints unload commands.
+After installing the binary, use `venik watch install`
+to write background job files: free-space checks every 30 minutes and snapshots daily
+at 03:00. On macOS these are launchd agents; on Linux they are systemd user services
+and timers in `$XDG_CONFIG_HOME/systemd/user` (default `~/.config/systemd/user`).
+Review and run the printed `launchctl` or `systemctl --user` commands to activate
+them. `venik watch install --dry-run` previews all files without writing them.
+`venik watch uninstall` removes the files and prints deactivation commands.
+Linux logs are available through `journalctl --user -u 'com.venik.*.service'`.
+User timers need a running systemd user manager; for unattended server operation,
+configure user lingering with your administrator or use cron to run
+`venik schedule run --print-only`.
 
-For complete scans, grant Full Disk Access in **System Settings > Privacy &
+On macOS, for complete scans, grant Full Disk Access in **System Settings > Privacy &
 Security > Full Disk Access** to your terminal, or to the installed `venik` binary
 for background jobs. Otherwise, protected paths have incomplete sizes.
 
 ## Configuration
 
-Optional file: `~/Library/Application Support/venik/config.json`.
+Optional configuration file:
+
+- macOS: `~/Library/Application Support/venik/config.json`.
+- Linux: `$XDG_CONFIG_HOME/venik/config.json` (default `~/.config/venik/config.json`).
+
+Linux data is stored in `$XDG_DATA_HOME/venik` (default `~/.local/share/venik`).
+Relative XDG directory overrides are ignored.
 Command-line flags override its defaults.
 
 ```json
@@ -200,9 +241,10 @@ See [config.go](internal/config/config.go) for all settings.
 | `VENIK_DB` | Override the SQLite snapshot database path |
 | `NO_COLOR` | Disable terminal colors when non-empty |
 
-The database defaults to `~/Library/Application Support/venik/venik.db`.
+The database defaults to `~/Library/Application Support/venik/venik.db` on macOS
+and `$XDG_DATA_HOME/venik/venik.db` (`~/.local/share/venik/venik.db`) on Linux.
 Notification state and the last suggestion report are stored beside it.
-Background logs go to `~/Library/Logs/venik/`.
+Background logs go to `~/Library/Logs/venik/` on macOS and the user journal on Linux.
 
 ## Agent integration
 
@@ -223,14 +265,14 @@ go build ./...
 ```
 
 Tests use temporary files and fake command runners. Do not send real
-notifications, install launchd agents, or run suggested cleanup commands while
+notifications, install background jobs, or run suggested cleanup commands while
 testing. `make cover` reports coverage; `make clean` removes build outputs.
 GitHub Actions checks formatting, vet, race tests, builds, and module tidiness
-on macOS, and validates the release configuration.
+on macOS and Linux, and validates the release configuration.
 
 ### Releases
 
-Push a version tag to run the checks and publish macOS arm64 and amd64 archives:
+Push a version tag to run the checks and publish macOS/Linux arm64 and amd64 archives, Linux `.deb` packages and checksums:
 
 ```sh
 git tag v0.1.0
@@ -247,5 +289,5 @@ Prereleases publish archives but do not update Homebrew.
 To build release archives locally without publishing, use GoReleaser 2.20.0:
 
 ```sh
-goreleaser release --snapshot --clean
+make dist
 ```

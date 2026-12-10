@@ -39,7 +39,16 @@ func (Android) Check(ctx context.Context, env *suggest.Env) ([]suggest.Suggestio
 			res = append(res, s)
 		}
 	}
-	imgDir := env.Path("~/Library/Android/sdk/system-images")
+	sdk := env.Path("~/Library/Android/sdk")
+	if env.OS() == "linux" {
+		sdk = env.Path("~/Android/Sdk")
+	}
+	if p := env.Path("$ANDROID_HOME"); p != "" {
+		sdk = p
+	} else if p := env.Path("$ANDROID_SDK_ROOT"); p != "" {
+		sdk = p
+	}
+	imgDir := filepath.Join(sdk, "system-images")
 	for _, api := range listDir(imgDir) {
 		for _, tag := range listDir(filepath.Join(imgDir, api)) {
 			for _, abi := range listDir(filepath.Join(imgDir, api, tag)) {

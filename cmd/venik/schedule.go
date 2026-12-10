@@ -1,26 +1,29 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/spf13/cobra"
 
 	"github.com/idsulik/venik/internal/config"
 	"github.com/idsulik/venik/internal/render"
 	"github.com/idsulik/venik/internal/size"
 	"github.com/idsulik/venik/internal/store"
+	"github.com/idsulik/venik/internal/suggest"
 	"github.com/idsulik/venik/internal/watch"
+	"github.com/spf13/cobra"
 )
 
 func newScheduleCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "schedule",
-		Short: "Scheduled snapshot scans (what the daily launchd job runs)",
+		Short: "Scheduled snapshot scans and background jobs",
 	}
 	cmd.AddCommand(newScheduleRunCmd(), newInstallCmd(), newUninstallCmd())
 	return cmd
@@ -73,7 +76,7 @@ func newScheduleRunCmd() *cobra.Command {
 		Use:   "run",
 		Short: "Scan and save each configured root, alert on abnormal growth, prune old snapshots",
 		Long: `For every root (--root, else "schedule.roots" from the config, else
-~, /private/tmp, /private/var/folders): run 'scan --save', compare with the
+platform defaults: home and temporary directories): run 'scan --save', compare with the
 previous snapshot of that root and alert when a path grew faster than
 --grow-alert per day (intervals shorter than a day count as one day). Alerts
 are debounced per path with --cooldown. Afterwards the default retention
@@ -114,7 +117,7 @@ policy is applied (see 'venik snapshots prune') unless --no-prune.`,
 		},
 	}
 	fl := cmd.Flags()
-	fl.StringArrayVar(&roots, "root", nil, "root to scan (repeatable); default from config or ~, /private/tmp, /private/var/folders")
+	fl.StringArrayVar(&roots, "root", nil, "root to scan (repeatable); default from config or platform home/temp directories")
 	fl.StringVar(&growAlertStr, "grow-alert", config.DefaultGrowAlert, "alert when a path grows faster than this per day")
 	fl.StringVar(&cooldownStr, "cooldown", config.DefaultCooldown, "minimum time between alerts for the same path")
 	fl.StringVar(&minSizeStr, "min-size", config.DefaultMinSize, "display threshold stored with the snapshot")
@@ -293,14 +296,12 @@ func newInstallCmd() *cobra.Command {
 	f := &installFlags{}
 	cmd := &cobra.Command{
 		Use:   "install",
-		Short: "Write launchd agents: free-space check every --interval and a daily snapshot at --at",
-		Long: `Generate two launchd user agents in ~/Library/LaunchAgents:
-  com.venik.watch     runs 'venik watch check ...' every --interval (StartInterval)
-  com.venik.snapshot  runs 'venik schedule run ...' daily at --at (StartCalendarInterval);
-                      launchd runs a missed calendar job once after the Mac wakes.
-Both run as background jobs (ProcessType=Background, LowPriorityIO, Nice 10)
-and log to ~/Library/Logs/venik/. venik does not call launchctl itself: it
-prints the commands to load the agents. --dry-run only prints the plists.`,
+		Short: "Write background jobs: free-space checks and daily snapshots",
+		Long: `Generate launchd agents on macOS or systemd user services and timers on
+Linux. Jobs check free space every --interval and save snapshots daily at --at.
+Print the commands to activate the jobs; venik does not run them.
+--dry-run prints the scheduler files and commands without writing anything.
+Linux service output goes to the user journal (journalctl --user).`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error { return runInstall(cmd, f) },
 	}
@@ -314,9 +315,9 @@ prints the commands to load the agents. --dry-run only prints the plists.`,
 	fl.StringVar(&f.cooldown, "cooldown", config.DefaultCooldown, "minimum time between notifications")
 	fl.StringVar(&f.at, "at", config.DefaultAt, "daily snapshot time, HH:MM (local)")
 	fl.StringVar(&f.growAlert, "grow-alert", config.DefaultGrowAlert, "daily job: alert when a path grows faster than this per day")
-	fl.StringArrayVar(&f.roots, "root", nil, "daily job roots (repeatable; default: config schedule.roots or ~, /private/tmp, /private/var/folders)")
+	fl.StringArrayVar(&f.roots, "root", nil, "daily job roots (repeatable; default: config schedule.roots or platform home/temp directories)")
 	fl.StringVar(&f.only, "only", "", "install only one job: watch|snapshot")
-	fl.BoolVar(&f.dryRun, "dry-run", false, "print the plists and commands without writing anything")
+	fl.BoolVar(&f.dryRun, "dry-run", false, "print scheduler files and commands without writing anything")
 	return cmd
 }
 
@@ -339,7 +340,7 @@ func runInstall(cmd *cobra.Command, f *installFlags) error {
 		return err
 	}
 	env := map[string]string{"PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
-	for _, k := range []string{"VENIK_DB", "VENIK_CONFIG"} {
+	for _, k := range []string{"VENIK_DB", "VENIK_CONFIG", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"} {
 		if v := os.Getenv(k); v != "" {
 			env[k] = v
 		}
@@ -401,38 +402,46 @@ func runInstall(cmd *cobra.Command, f *installFlags) error {
 			LogPath: filepath.Join(logDir, "snapshot.log"), Hour: hour, Minute: minute})
 	}
 
-	uid := os.Getuid()
 	for _, j := range jobs {
-		p, err := watch.PlistPath(j.Label)
+		files, err := j.Files()
 		if err != nil {
 			return err
 		}
-		if f.dryRun {
-			fmt.Printf("# %s (dry run, not written)\n%s\n", p, j.Plist())
-			continue
+		for _, file := range files {
+			if f.dryRun {
+				fmt.Printf("# %s (dry run, not written)\n%s\n", file.Path, file.Content)
+				continue
+			}
+			if err := os.MkdirAll(filepath.Dir(file.Path), 0o755); err != nil {
+				return err
+			}
+			if runtime.GOOS == "darwin" {
+				if err := os.MkdirAll(logDir, 0o755); err != nil {
+					return err
+				}
+			}
+			if err := os.WriteFile(file.Path, []byte(file.Content), 0o644); err != nil {
+				return err
+			}
+			fmt.Printf("Wrote %s\n", file.Path)
 		}
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			return err
-		}
-		if err := os.MkdirAll(logDir, 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(p, []byte(j.Plist()), 0o644); err != nil {
-			return err
-		}
-		fmt.Printf("Wrote %s\n", p)
 	}
-	if f.dryRun {
-		fmt.Println("After installing (without --dry-run), load with:")
+	fmt.Println("After installing, activate with:")
+	if runtime.GOOS == "linux" {
+		fmt.Println("  systemctl --user daemon-reload")
+		for _, j := range jobs {
+			fmt.Printf("  systemctl --user enable --now %s.timer\n", j.Label)
+		}
+		fmt.Println("Logs: journalctl --user -u 'com.venik.*.service'")
 	} else {
-		fmt.Println("\nTo load (venik does not run launchctl for you):")
+		uid := os.Getuid()
+		for _, j := range jobs {
+			p, _ := watch.PlistPath(j.Label)
+			fmt.Printf("  launchctl bootout gui/%d/%s 2>/dev/null; launchctl bootstrap gui/%d %s\n", uid, j.Label, uid, suggest.ShellQuote(p))
+		}
+		fmt.Printf("Logs: %s\n", logDir)
+		fmt.Println("Grant Full Disk Access to", bin, "(System Settings > Privacy & Security > Full Disk Access).")
 	}
-	for _, j := range jobs {
-		p, _ := watch.PlistPath(j.Label)
-		fmt.Printf("  launchctl bootout gui/%d/%s 2>/dev/null; launchctl bootstrap gui/%d %s\n", uid, j.Label, uid, p)
-	}
-	fmt.Printf("Logs: %s\n", logDir)
-	fmt.Println("Grant Full Disk Access to", bin, "(System Settings > Privacy & Security > Full Disk Access).")
 	return nil
 }
 
@@ -450,31 +459,43 @@ func newUninstallCmd() *cobra.Command {
 	var dryRun bool
 	cmd := &cobra.Command{
 		Use:   "uninstall",
-		Short: "Remove the launchd agent plists (prints the launchctl bootout commands)",
+		Short: "Remove background job files and print deactivation commands",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			uid := os.Getuid()
-			fmt.Println("First unload the agents (venik does not run launchctl for you):")
+			fmt.Println("First deactivate the jobs (venik only prints these commands):")
 			for _, label := range []string{watch.WatchLabel, watch.SnapshotLabel} {
-				fmt.Printf("  launchctl bootout gui/%d/%s\n", uid, label)
+				if runtime.GOOS == "linux" {
+					fmt.Printf("  systemctl --user disable --now %s.timer\n", label)
+					fmt.Printf("  systemctl --user stop %s.service\n", label)
+				} else {
+					fmt.Printf("  launchctl bootout gui/%d/%s\n", os.Getuid(), label)
+				}
 			}
 			for _, label := range []string{watch.WatchLabel, watch.SnapshotLabel} {
-				p, err := watch.PlistPath(label)
+				files, err := (watch.Job{Label: label}).Files()
 				if err != nil {
 					return err
 				}
-				if _, err := os.Stat(p); err != nil {
-					fmt.Printf("%s: not installed\n", p)
-					continue
+				for _, file := range files {
+					if _, err := os.Stat(file.Path); err != nil {
+						if !errors.Is(err, fs.ErrNotExist) {
+							return err
+						}
+						fmt.Printf("%s: not installed\n", file.Path)
+						continue
+					}
+					if dryRun {
+						fmt.Printf("Would remove %s\n", file.Path)
+						continue
+					}
+					if err := os.Remove(file.Path); err != nil {
+						return err
+					}
+					fmt.Printf("Removed %s\n", file.Path)
 				}
-				if dryRun {
-					fmt.Printf("Would remove %s\n", p)
-					continue
-				}
-				if err := os.Remove(p); err != nil {
-					return err
-				}
-				fmt.Printf("Removed %s\n", p)
+			}
+			if runtime.GOOS == "linux" {
+				fmt.Println("After removing the files: systemctl --user daemon-reload")
 			}
 			return nil
 		},

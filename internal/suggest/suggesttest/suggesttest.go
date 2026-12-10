@@ -60,6 +60,7 @@ func Env(t *testing.T, r suggest.Runner) *suggest.Env {
 	vars := map[string]string{}
 	return &suggest.Env{
 		Home:     home,
+		GOOS:     "darwin", // legacy macOS fixtures run identically on every host
 		Root:     filepath.Join(base, "root"),
 		Getenv:   func(k string) string { return vars[k] },
 		Run:      r,

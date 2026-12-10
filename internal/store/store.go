@@ -12,20 +12,21 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/idsulik/venik/internal/paths"
 	"github.com/idsulik/venik/internal/scan"
 )
 
 // DefaultPath returns the DB path: $VENIK_DB or
-// ~/Library/Application Support/venik/venik.db.
+// the platform user data directory followed by venik.db.
 func DefaultPath() (string, error) {
 	if p := os.Getenv("VENIK_DB"); p != "" {
 		return filepath.Abs(p)
 	}
-	home, err := os.UserHomeDir()
+	dir, err := paths.DataDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, "Library", "Application Support", "venik", "venik.db"), nil
+	return filepath.Join(dir, "venik.db"), nil
 }
 
 // Store wraps the snapshot database.

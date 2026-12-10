@@ -73,6 +73,9 @@ func hasStateDB(dir string) bool {
 func editorProfiles(env *suggest.Env) (dirs, names []string) {
 	for _, n := range vscodeFamily {
 		d := env.Path("~/Library/Application Support/" + n)
+		if env.OS() == "linux" {
+			d = filepath.Join(env.Path("$XDG_CONFIG_HOME"), n)
+		}
 		if isDir(d) {
 			dirs, names = append(dirs, d), append(names, n)
 		}

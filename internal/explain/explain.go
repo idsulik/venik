@@ -123,7 +123,7 @@ func Ask(ctx context.Context, run Runner, client, bin, model string, prompt []by
 // whether rule-checked suggestions are included.
 func Prompt(data []byte, deep bool) []byte {
 	var b bytes.Buffer
-	b.WriteString(`You are helping a macOS user understand what fills their disk. Below is JSON
+	b.WriteString(`You are helping a user understand what fills their disk on macOS or Linux. Below is JSON
 produced by venik, a disk-usage tool: a scan tree of big files and folders
 (paths, sizes, how long unmodified, category hints, growth since the last
 snapshot) and the volume status. It contains no file contents.
@@ -150,7 +150,7 @@ terminal (no tables, no markdown headings with #; short section titles and
 Rules: use only paths and sizes from the JSON; never invent paths, sizes or
 commands; when unsure what something is, say so instead of guessing; never
 recommend deleting personal files; mention it if many paths were unreadable
-(Full Disk Access). venik deletes nothing; the user decides.
+(on macOS this may require Full Disk Access). venik deletes nothing; the user decides.
 `)
 	if deep {
 		b.WriteString(`

@@ -21,9 +21,11 @@ import (
 // Built-in rules live in builtin_rules.json; users add more in the config
 // ("suggest": {"rules": [...]}) with the same schema.
 type DeclRule struct {
-	RuleID    string   `json:"id"`
-	RuleTitle string   `json:"title"`
-	Paths     []string `json:"paths,omitempty"` // globs; "~", $VAR expand
+	Platforms []string            `json:"platforms,omitempty"`   // empty means every platform
+	PathsByOS map[string][]string `json:"paths_by_os,omitempty"` // replaces paths on that OS
+	RuleID    string              `json:"id"`
+	RuleTitle string              `json:"title"`
+	Paths     []string            `json:"paths,omitempty"` // globs; "~", $VAR expand
 	// PathCmd is a command (argv, no shell) whose first stdout line is a
 	// path, e.g. ["go", "env", "GOCACHE"]. Used in addition to Paths.
 	PathCmd []string `json:"path_cmd,omitempty"`
@@ -66,14 +68,26 @@ func (r *DeclRule) Validate() error {
 		return fail("id must match %s", idRe)
 	case r.RuleTitle == "":
 		return fail("title is required")
-	case len(r.Paths) == 0 && len(r.PathCmd) == 0:
+	case len(r.Paths) == 0 && len(r.PathsByOS) == 0 && len(r.PathCmd) == 0:
 		return fail("paths or path_cmd is required")
 	case !ValidSafety(r.Safety):
 		return fail("safety must be safe, review or risky (got %q)", r.Safety)
 	case r.How == "":
 		return fail("how is required")
 	}
-	for _, p := range r.Paths {
+	allPaths := append([]string(nil), r.Paths...)
+	for platform, ps := range r.PathsByOS {
+		if platform != "linux" && platform != "darwin" {
+			return fail("unsupported platform %q", platform)
+		}
+		allPaths = append(allPaths, ps...)
+	}
+	for _, platform := range r.Platforms {
+		if platform != "linux" && platform != "darwin" {
+			return fail("unsupported platform %q", platform)
+		}
+	}
+	for _, p := range allPaths {
 		if !(filepath.IsAbs(p) || p == "~" || strings.HasPrefix(p, "~/") || strings.HasPrefix(p, "$")) {
 			return fail("path %q must be absolute, start with ~/ or $VAR", p)
 		}
@@ -137,6 +151,19 @@ func BuiltinRules() []*DeclRule {
 
 // Check implements Rule: resolve paths, measure, filter, build suggestions.
 func (r *DeclRule) Check(ctx context.Context, env *Env) ([]Suggestion, error) {
+	if len(r.Platforms) > 0 {
+		supported := false
+		for _, platform := range r.Platforms {
+			supported = supported || platform == env.OS()
+		}
+		if !supported {
+			return nil, nil
+		}
+	}
+	paths := r.Paths
+	if ps, ok := r.PathsByOS[env.OS()]; ok {
+		paths = ps
+	}
 	type match struct {
 		path, source string
 		key          string // what the glob's wildcards matched, for per-match IDs
@@ -158,7 +185,7 @@ func (r *DeclRule) Check(ctx context.Context, env *Env) ([]Suggestion, error) {
 			}
 		}
 	}
-	for _, pat := range r.Paths {
+	for _, pat := range paths {
 		g := env.Path(pat)
 		if g == "" {
 			continue

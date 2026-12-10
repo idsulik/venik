@@ -195,3 +195,60 @@ func privateSizeAt(dirfd int, name string) (int64, bool) {
 	}
 	return int64(le.Uint64(buf[24:])), true
 }
+
+func (s *Scanner) listBulk(d *dir, fd int, l *listing) bool {
+	useBulk := !s.opt.NoBulk
+	if useBulk {
+		var e entry
+		emit := func(b *bulkEntry) {
+			if b.name == "" {
+				return
+			}
+			full := joinPath(d.path, b.name)
+			if b.err != 0 {
+				if b.err != unix.ENOENT {
+					s.addErr(full, b.err)
+					l.partial = true
+				}
+				return
+			}
+			e = entry{name: b.name, isDir: b.objType == vDIR, isReg: b.objType == vREG, dev: b.dev, ino: b.ino, nlink: uint64(b.nlink),
+				size: b.alloc, alloc: b.alloc, mtime: b.mtime}
+			switch {
+			case !b.hasExt:
+				// unknown: counted at full size
+			case b.extFlags&efMayShareBlocks == 0:
+				e.priv, e.privKnown = b.alloc, true // owns all its blocks
+			case b.objType == vREG:
+				e.priv, e.privKnown = privateSizeAt(fd, b.name) // possible clone: one extra call
+			default:
+				e.priv, e.privKnown = b.alloc, true
+			}
+			if s.opt.Apparent {
+				e.size = b.size
+			}
+			if e.isDir {
+				// directory inodes: getattrlistbulk has no cheap size; negligible on APFS
+				e.size, e.alloc, e.priv, e.privKnown = 0, 0, 0, true
+			}
+			s.add(d, l, &e, full)
+		}
+		ext := !s.opt.NoReclaim
+		err := readDirBulk(fd, ext, emit)
+		if ext && (err == unix.EINVAL || err == unix.ENOTSUP) {
+			// The filesystem rejects extended common attributes: retry plain.
+			err = readDirBulk(fd, false, emit)
+		}
+		switch err {
+		case nil:
+		case unix.ENOTSUP, unix.EINVAL, unix.ENOSYS:
+			// Not supported here (e.g. some network filesystems): fall back for
+			// this directory. Nothing was emitted because the first call failed.
+			useBulk = false
+		default:
+			s.addErr(d.path, err)
+			l.partial = true
+		}
+	}
+	return useBulk
+}

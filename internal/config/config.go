@@ -1,6 +1,6 @@
 // Package config loads optional user defaults from a JSON file.
 //
-// Location: $VENIK_CONFIG, else ~/Library/Application Support/venik/config.json.
+// Location: $VENIK_CONFIG, else the platform user configuration directory.
 // A missing file is not an error. Command-line flags always win.
 package config
 
@@ -11,7 +11,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+
+	"github.com/idsulik/venik/internal/paths"
 )
 
 // Config holds defaults. Sizes and durations are strings ("100M", "6h").
@@ -50,7 +53,7 @@ type Suggest struct {
 	// reported, e.g. "30d" (default).
 	SessionsOlder string `json:"sessions_older,omitempty"`
 	// WorktreeRoots are scanned for git worktrees; default ~/Development (if
-	// it exists), /private/tmp and the parent of $TMPDIR.
+	// it exists) and platform temporary locations.
 	WorktreeRoots []string `json:"worktree_roots,omitempty"`
 }
 
@@ -61,12 +64,12 @@ type Watch struct {
 	Cooldown  string `json:"cooldown,omitempty"`  // e.g. "6h"
 	OnLow     string `json:"on_low,omitempty"`    // notify|scan|both
 	ScanRoot  string `json:"scan_root,omitempty"` // root scanned when on_low includes scan
-	Interval  string `json:"interval,omitempty"`  // launchd StartInterval, e.g. "30m"
+	Interval  string `json:"interval,omitempty"`  // background check interval, e.g. "30m"
 }
 
 // Schedule holds defaults for the daily snapshot job.
 type Schedule struct {
-	Roots     []string `json:"roots,omitempty"`      // default: ~, /private/tmp, /private/var/folders
+	Roots     []string `json:"roots,omitempty"`      // default: platform home/temp locations
 	At        string   `json:"at,omitempty"`         // "HH:MM", default 03:00
 	GrowAlert string   `json:"grow_alert,omitempty"` // per-day growth alarm, default 5G
 }
@@ -83,18 +86,25 @@ const (
 )
 
 // DefaultRoots are scanned by the scheduled snapshot job.
-var DefaultRoots = []string{"~", "/private/tmp", "/private/var/folders"}
+var DefaultRoots = defaultRoots()
+
+func defaultRoots() []string {
+	if runtime.GOOS == "linux" {
+		return []string{"~", os.TempDir()}
+	}
+	return []string{"~", "/private/tmp", "/private/var/folders"}
+}
 
 // Path returns the config file location.
 func Path() (string, error) {
 	if p := os.Getenv("VENIK_CONFIG"); p != "" {
 		return filepath.Abs(p)
 	}
-	home, err := os.UserHomeDir()
+	dir, err := paths.ConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, "Library", "Application Support", "venik", "config.json"), nil
+	return filepath.Join(dir, "config.json"), nil
 }
 
 // Load reads the config; a missing file yields an empty Config.

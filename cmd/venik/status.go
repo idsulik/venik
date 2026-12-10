@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"text/tabwriter"
@@ -12,35 +13,31 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/idsulik/venik/internal/docker"
-	"github.com/idsulik/venik/internal/macos"
 	"github.com/idsulik/venik/internal/render"
 	"github.com/idsulik/venik/internal/size"
+	"github.com/idsulik/venik/internal/system"
 )
 
 type statusReport struct {
-	SchemaVersion  int               `json:"schema_version"`
-	GeneratedAt    time.Time         `json:"generated_at"`
-	Volumes        []macos.Volume    `json:"volumes"`
-	VolumesError   string            `json:"volumes_error,omitempty"`
-	FullDiskAccess macos.FDAStatus   `json:"full_disk_access"`
-	TimeMachine    macos.TMSnapshots `json:"time_machine_local_snapshots"`
-	Locations      []macos.Location  `json:"locations"`
-	Docker         docker.Status     `json:"docker"`
+	SchemaVersion  int                `json:"schema_version"`
+	GeneratedAt    time.Time          `json:"generated_at"`
+	Volumes        []system.Volume    `json:"volumes"`
+	VolumesError   string             `json:"volumes_error,omitempty"`
+	FullDiskAccess system.FDAStatus   `json:"full_disk_access"`
+	TimeMachine    system.TMSnapshots `json:"time_machine_local_snapshots"`
+	Locations      []system.Location  `json:"locations"`
+	Docker         docker.Status      `json:"docker"`
 }
 
 func newStatusCmd() *cobra.Command {
 	var jsonOut, noSizes, noColor bool
 	cmd := &cobra.Command{
 		Use:   "status",
-		Short: "Free space per volume plus macOS hot spots (TM snapshots, caches, tmp, Docker, ...)",
-		Long: `Show free/total space of mounted local volumes and a best-effort report of
-places that commonly eat space on macOS: local Time Machine snapshots,
-/private/tmp, this user's /private/var/folders, ~/Library/Caches, Xcode
-DerivedData, CoreSimulator, the Docker Desktop disk image, ~/.Trash and
-~/Downloads. Missing or unreadable locations are reported with a note.
-
-Free space is what statfs reports as available; Finder may show more because
-it also counts "purgeable" space (e.g. local snapshots, iCloud caches).`,
+		Short: "Free space per volume, caches, temporary files and Docker usage",
+		Long: `Show free/total space of mounted local volumes and measure common disk
+hot spots: temporary files, user caches, trash and downloads. On macOS this
+also includes Time Machine, Xcode, simulators and Docker Desktop disk images.
+Missing or unreadable locations are reported with a note.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rep := collectStatus(!noSizes)
@@ -75,30 +72,32 @@ func printStatus(s render.Style, r *statusReport, noSizes bool) {
 		fmt.Println("  error:", r.VolumesError)
 	}
 
-	fmt.Println()
-	fda := r.FullDiskAccess
-	switch {
-	case fda.LikelyMissing:
-		fmt.Printf("%s %s: cannot read %s\n", s.Bold("Full Disk Access:"), s.Yellow("likely missing"), strings.Join(fda.Denied, ", "))
-		fmt.Println("  Grant it in System Settings > Privacy & Security > Full Disk Access (to the venik binary for")
-		fmt.Println("  launchd jobs, to your terminal app for interactive use), otherwise some dirs are skipped.")
-	case len(fda.Checked) == 0:
-		fmt.Printf("%s unknown (no protected dirs to probe)\n", s.Bold("Full Disk Access:"))
-	default:
-		fmt.Printf("%s %s\n", s.Bold("Full Disk Access:"), s.Green("ok"))
-	}
-
-	tm := r.TimeMachine
-	fmt.Printf("%s ", s.Bold("Time Machine local snapshots:"))
-	if !tm.Available {
-		fmt.Println(s.Dim(tm.Note))
-	} else {
-		fmt.Printf("%d\n", tm.Count)
-		for _, n := range tm.Names {
-			fmt.Println("  " + s.Dim(n))
+	if runtime.GOOS == "darwin" {
+		fmt.Println()
+		fda := r.FullDiskAccess
+		switch {
+		case fda.LikelyMissing:
+			fmt.Printf("%s %s: cannot read %s\n", s.Bold("Full Disk Access:"), s.Yellow("likely missing"), strings.Join(fda.Denied, ", "))
+			fmt.Println("  Grant it in System Settings > Privacy & Security > Full Disk Access (to the venik binary for")
+			fmt.Println("  launchd jobs, to your terminal app for interactive use), otherwise some dirs are skipped.")
+		case len(fda.Checked) == 0:
+			fmt.Printf("%s unknown (no protected dirs to probe)\n", s.Bold("Full Disk Access:"))
+		default:
+			fmt.Printf("%s %s\n", s.Bold("Full Disk Access:"), s.Green("ok"))
 		}
-		if tm.Count > 0 {
-			fmt.Println(s.Dim("  (size not reported by tmutil; macOS frees them under pressure, or: tmutil deletelocalsnapshots <date>)"))
+
+		tm := r.TimeMachine
+		fmt.Printf("%s ", s.Bold("Time Machine local snapshots:"))
+		if !tm.Available {
+			fmt.Println(s.Dim(tm.Note))
+		} else {
+			fmt.Printf("%d\n", tm.Count)
+			for _, n := range tm.Names {
+				fmt.Println("  " + s.Dim(n))
+			}
+			if tm.Count > 0 {
+				fmt.Println(s.Dim("  (size not reported by tmutil; macOS frees them under pressure, or: tmutil deletelocalsnapshots <date>)"))
+			}
 		}
 	}
 	if noSizes {
@@ -152,10 +151,10 @@ func printDocker(s render.Style, d docker.Status) {
 // collectStatus gathers volumes, FDA, local snapshots, Docker and (with
 // measure) the sizes of known hot spots.
 func collectStatus(measure bool) statusReport {
-	rep := statusReport{SchemaVersion: 1, GeneratedAt: time.Now(), Locations: []macos.Location{}}
+	rep := statusReport{SchemaVersion: 1, GeneratedAt: time.Now(), Locations: []system.Location{}}
 	var wg sync.WaitGroup
 	wg.Add(1)
-	go func() { defer wg.Done(); rep.TimeMachine = macos.LocalSnapshots(context.Background()) }()
+	go func() { defer wg.Done(); rep.TimeMachine = system.LocalSnapshots(context.Background()) }()
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -164,17 +163,17 @@ func collectStatus(measure bool) statusReport {
 	}()
 	if measure {
 		wg.Add(1)
-		go func() { defer wg.Done(); rep.Locations = macos.MeasureLocations() }()
+		go func() { defer wg.Done(); rep.Locations = system.MeasureLocations() }()
 	}
-	vols, err := macos.Volumes()
+	vols, err := system.Volumes()
 	if err != nil {
 		rep.VolumesError = err.Error()
 	}
 	rep.Volumes = vols
 	if rep.Volumes == nil {
-		rep.Volumes = []macos.Volume{}
+		rep.Volumes = []system.Volume{}
 	}
-	rep.FullDiskAccess = macos.CheckFDA()
+	rep.FullDiskAccess = system.CheckFDA()
 	wg.Wait()
 	return rep
 }

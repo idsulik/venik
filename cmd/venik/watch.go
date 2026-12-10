@@ -10,18 +10,18 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/idsulik/venik/internal/config"
-	"github.com/idsulik/venik/internal/macos"
 	"github.com/idsulik/venik/internal/render"
 	"github.com/idsulik/venik/internal/scan"
 	"github.com/idsulik/venik/internal/size"
 	"github.com/idsulik/venik/internal/store"
+	"github.com/idsulik/venik/internal/system"
 	"github.com/idsulik/venik/internal/watch"
 )
 
 func newWatchCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "watch",
-		Short: "Low free-space checks and launchd scheduling",
+		Short: "Low free-space checks and background scheduling",
 	}
 	cmd.AddCommand(newWatchCheckCmd(), newInstallCmd(), newUninstallCmd())
 	return cmd
@@ -89,7 +89,7 @@ func newWatchCheckCmd() *cobra.Command {
 		Use:   "check",
 		Short: "One-shot free-space check; notify (and optionally scan) when below --threshold",
 		Long: `Check free space on the volume containing --path. If it is below --threshold:
-  --on-low notify  send a macOS notification (default)
+  --on-low notify  send a desktop notification (default)
   --on-low scan    run 'scan --save' of --scan-root (no notification)
   --on-low both    scan, then notify with the top offenders
 Notifications are debounced: at most one per --cooldown (state is kept in
@@ -131,7 +131,7 @@ func runWatchCheck(cmd *cobra.Command, f *checkFlags) error {
 	path := config.ExpandHome(pick(cmd, "path", f.path, w.Path))
 	scanRoot := config.ExpandHome(pick(cmd, "scan-root", f.scanRoot, w.ScanRoot))
 
-	vol, err := macos.Statfs(path)
+	vol, err := system.Statfs(path)
 	if err != nil {
 		return err
 	}
@@ -208,7 +208,7 @@ func deliver(n *notification, printOnly bool) string {
 	return "notified"
 }
 
-func lowSpaceNotification(vol macos.Volume, threshold int64, off []Offender) *notification {
+func lowSpaceNotification(vol system.Volume, threshold int64, off []Offender) *notification {
 	msg := fmt.Sprintf("Only %s free on %s (threshold %s).", size.Format(vol.Free), vol.MountPoint, size.Format(threshold))
 	if len(off) > 0 {
 		var parts []string

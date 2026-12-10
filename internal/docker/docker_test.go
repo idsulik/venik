@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -65,11 +66,18 @@ func TestGetStatus(t *testing.T) {
 
 	ok := func(ctx context.Context, name string, args ...string) ([]byte, error) { return []byte(dfJSON), nil }
 	s := GetStatus(context.Background(), ok, home)
-	if !s.DaemonRunning || len(s.SystemDF) != 4 || len(s.DiskImages) != 1 || s.Note == "" {
+	if !s.DaemonRunning || len(s.SystemDF) != 4 {
 		t.Errorf("running: %+v", s)
 	}
-	if img := s.DiskImages[0]; img.Apparent != 1<<30 || img.Allocated >= img.Apparent {
-		t.Errorf("disk image = %+v", img)
+	if runtime.GOOS == "darwin" {
+		if len(s.DiskImages) != 1 || s.Note == "" {
+			t.Fatalf("missing macOS disk image: %+v", s)
+		}
+		if img := s.DiskImages[0]; img.Apparent != 1<<30 || img.Allocated >= img.Apparent {
+			t.Errorf("disk image = %+v", img)
+		}
+	} else if len(s.DiskImages) != 0 || s.Note != "" {
+		t.Errorf("macOS disk image reported on Linux: %+v", s)
 	}
 	down := func(ctx context.Context, name string, args ...string) ([]byte, error) {
 		return nil, fmt.Errorf("exit 1")

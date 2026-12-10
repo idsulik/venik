@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -157,7 +158,10 @@ type Status struct {
 // GetStatus probes the CLI and daemon (`docker system df`) and the Docker
 // Desktop disk image under home.
 func GetStatus(ctx context.Context, run RunFunc, home string) Status {
-	s := Status{SystemDF: []DFRow{}, DiskImages: RawImages(home)}
+	s := Status{SystemDF: []DFRow{}}
+	if runtime.GOOS == "darwin" {
+		s.DiskImages = RawImages(home)
+	}
 	if s.DiskImages == nil {
 		s.DiskImages = []RawImage{}
 	}

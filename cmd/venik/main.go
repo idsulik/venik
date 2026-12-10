@@ -1,4 +1,4 @@
-// Command venik is a disk-usage analyzer for macOS: it finds what occupies
+// Command venik is a disk-usage analyzer for macOS and Linux: it finds what occupies
 // space (including hidden places), tracks growth over time via snapshots and
 // warns when free space runs low. Every command supports --json.
 package main

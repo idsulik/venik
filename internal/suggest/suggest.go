@@ -14,11 +14,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/idsulik/venik/internal/paths"
 	"github.com/idsulik/venik/internal/scan"
 )
 
@@ -149,6 +151,7 @@ func (r ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byt
 // Env is everything a rule may touch. Rules must use it instead of globals
 // so they can be tested against a fake tree and fake commands.
 type Env struct {
+	GOOS    string // optional platform override for hermetic rule tests
 	Home    string // home directory (absolute)
 	Root    string // prefix for absolute paths ("" = real filesystem); tests use a temp dir
 	Getenv  func(string) string
@@ -193,11 +196,30 @@ func (e *Env) Path(p string) string {
 	return p
 }
 
-func (e *Env) getenv(k string) string {
-	if e.Getenv == nil {
-		return ""
+// OS returns the target platform (the host unless overridden in tests).
+func (e *Env) OS() string {
+	if e.GOOS != "" {
+		return e.GOOS
 	}
-	return e.Getenv(k)
+	return runtime.GOOS
+}
+
+func (e *Env) getenv(k string) string {
+	get := e.Getenv
+	if get == nil {
+		get = func(string) string { return "" }
+	}
+	if e.OS() == "linux" {
+		switch k {
+		case "XDG_CONFIG_HOME":
+			return paths.XDG(e.Home, get, k, ".config")
+		case "XDG_CACHE_HOME":
+			return paths.XDG(e.Home, get, k, ".cache")
+		case "XDG_DATA_HOME":
+			return paths.XDG(e.Home, get, k, ".local/share")
+		}
+	}
+	return get(k)
 }
 
 // Exists reports whether path exists (without following a final symlink).
