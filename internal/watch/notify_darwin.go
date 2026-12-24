@@ -2,13 +2,27 @@ package watch
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"time"
 )
 
-// Notify shows a macOS notification via osascript. Text is passed as argv,
-// not interpolated into the script, so no AppleScript escaping is needed.
+// Only paired builds (make macos) launch a sibling application.
+var companion string
+
+// Notify passes both strings as arguments, never as script source.
 func Notify(title, message string) error {
+	if companion != "" {
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		helper := filepath.Join(filepath.Dir(exe), companion, "Contents", "MacOS", "Venik")
+		return notifyApp(helper, title, message)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	script := []string{
@@ -18,4 +32,18 @@ func Notify(title, message string) error {
 		title, message,
 	}
 	return exec.CommandContext(ctx, "osascript", script...).Run()
+}
+
+// Allow time for the first macOS permission prompt.
+func notifyApp(helper, title, message string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, helper, "--notify", title, message).CombinedOutput()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err != nil {
+		return fmt.Errorf("Venik.app: %w %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }

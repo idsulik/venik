@@ -27,6 +27,15 @@ jobs:
       - run: go test -race ./...
       - run: go build ./...
       - run: go mod tidy -diff
+      - name: Build and check the menu bar app
+        if: runner.os == 'macOS'
+        run: |
+          make macos
+          codesign --verify --deep --strict Venik.app
+          export HOME=$(mktemp -d)
+          cli=Venik.app/Contents/Helpers/venik
+          "$cli" scan macos --save --no-color
+          "$cli" menu-data macos | jq -e '.LastScan > 0 and .Total > 0 and .Warning == ""'
       - run: ruby -c .github/scripts/homebrew.rb
       - uses: goreleaser/goreleaser-action@v7
         if: runner.os == 'macOS'

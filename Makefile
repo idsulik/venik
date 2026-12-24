@@ -24,8 +24,20 @@ lint: ## gofmt (must be clean) + go vet
 
 clean: ## remove build outputs (binary, coverage, GoReleaser dist/)
 	rm -f venik coverage.out
-	rm -rf dist
+	rm -rf dist Venik.app
 
 # GoReleaser produces macOS/Linux archives, Debian packages and checksums.
 dist:
 	goreleaser release --snapshot --clean
+
+.PHONY: macos
+macos: LDFLAGS += -X github.com/idsulik/venik/internal/watch.companion=Venik.app
+macos: build ## build the local CLI and optional macOS companion
+	mkdir -p Venik.app/Contents/MacOS Venik.app/Contents/Helpers
+	cp venik Venik.app/Contents/Helpers/venik
+	codesign --force --sign - Venik.app/Contents/Helpers/venik
+	cp macos/Info.plist Venik.app/Contents/
+	mkdir -p Venik.app/Contents/Resources
+	sh macos/icon/build.sh Venik.app/Contents/Resources/Venik.icns
+	xcrun swiftc -O -module-cache-path "$${TMPDIR:-/tmp}/venik-swift-cache" macos/*.swift -o Venik.app/Contents/MacOS/Venik
+	codesign --force --sign - Venik.app

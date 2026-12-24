@@ -46,6 +46,20 @@ This installs `venik` into `$(go env GOBIN)` or `$(go env GOPATH)/bin`
 (usually `~/go/bin`). Add that directory to your `PATH`.
 Use `make build` to build `./venik` instead.
 
+### Optional macOS menu bar app
+
+With Go and Xcode Command Line Tools installed, run from the repository root:
+
+```sh
+make macos
+open ./Venik.app
+```
+
+Click the broom to check free space, save a scan or review cleanup suggestions.
+The paired `./venik` sends notifications through the adjacent `Venik.app`.
+Homebrew and release archives currently ship the standalone CLI, which uses
+AppleScript on macOS. See [menu bar setup and permissions](macos/README.md).
+
 ## Quick start
 
 ```sh
