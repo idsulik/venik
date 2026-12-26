@@ -148,7 +148,7 @@ func explainScan(o *scanOpts, res *scan.Result, tree *scan.Node) error {
 	fmt.Println(st.Bold("AI summary (" + label + ")"))
 	fmt.Println(answer)
 	if o.explainDeep {
-		fmt.Println(st.Dim("\nNumbers refer to `venik suggest show <#>`. venik never deletes anything."))
+		fmt.Println(st.Dim("\nNumbers refer to `venik suggest show <#>`. suggestions are read-only."))
 	}
 	return nil
 }

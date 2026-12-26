@@ -3,8 +3,8 @@
 Disk usage analyzer for macOS and Linux. Find large files and directories, get cleanup
 suggestions, and track disk growth with snapshots.
 
-venik never deletes files or runs cleanup commands. It shows what takes space,
-why it might be removable, and how to clean it yourself.
+Scans and suggestions are read-only. Only the explicit session command
+`strip-images --apply` rewrites transcripts, keeping a backup of each original.
 
 ## Install
 
@@ -151,6 +151,14 @@ Rules cover package caches, build artifacts, simulators, app leftovers, Docker,
 project dependencies, Git worktrees, editor storage, and old AI CLI sessions.
 Missing tools are skipped; failed or timed-out checks are included in JSON.
 
+Unreal Engine suggestions require manual review and emit no cleanup commands.
+Under `suggest.project_roots` (default `~/Development` if present, otherwise `~`),
+`unreal-intermediate` and `unreal-derived-data-cache` look for `Intermediate` and
+`DerivedDataCache` beside a `.uproject` file. On macOS Venik also checks the
+common derived data cache and reports `unreal-zen-storage` separately. Zen can
+hold cooked output for multiple projects. Confirm it can be rebuilt and stop
+the editor, builds and Zen server before resetting storage.
+
 - `safe`: regenerable caches or leftovers.
 - `review`: inspect before removing.
 - `risky`: may contain personal data, databases, or uncommitted work.
@@ -164,6 +172,42 @@ rule ID replaces the built-in rule; `suggest.disable` disables rules by ID.
 Rules can use `"platforms": ["linux"]` (or `["darwin"]`) and
 `"paths_by_os": {"linux": ["$XDG_CACHE_HOME/tool"]}` to select platform paths.
 On Linux the XDG variables in rule paths fall back to their standard defaults.
+
+## Codex and Claude Code session images
+
+`venik suggest --rule ai-cli-sessions` reports the full size of transcripts
+older than `suggest.sessions_older` (30 days by default). To measure just the
+embedded images, use the separate previews below. They skip the last day by
+default and can take several minutes for large histories.
+
+```sh
+venik codex analyze --json
+venik claude analyze --older-than 7d
+venik codex strip-images --dry-run --sessions /path/to/rollout.jsonl.zst
+venik claude strip-images --dry-run --sessions /path/to/session.jsonl
+```
+
+By default Venik reads `$CODEX_HOME/sessions` or `~/.codex/sessions`, and
+`$CLAUDE_CONFIG_DIR/projects` or `~/.claude/projects`. Use `--sessions` for one
+file or directory. Compressed transcripts require `zstd`. The preview includes
+recompression and counts repeated image blocks separately.
+
+Close the client before replacing files. Test a copy first. Use `--apply`
+instead of `--dry-run` to rewrite recognized image blocks in place. Venik
+checks for open files with `lsof`, skips Codex writer locks and invalid JSON
+records, and requires an age of at least one hour. These checks cannot rule
+out concurrent writes. Each file is replaced atomically, so a later failure
+can leave earlier files processed. Existing backups are never overwritten.
+
+Originals are saved as adjacent `.venik.bak` files. **Local backups consume
+space**. Use `--backup-dir /Volumes/External/venik` on a separate disk to keep
+them elsewhere. Backups contain the entire private conversation. To restore,
+close the client and copy the backup over the corresponding original path.
+
+Venik preserves text and external image references. It leaves SQLite indexes,
+cloud history and standalone attachments alone. Verify the transcript with
+`codex resume` or `claude --resume` before retiring any backup. Client versions
+may differ in how they rebuild history.
 
 ## Snapshots and growth
 

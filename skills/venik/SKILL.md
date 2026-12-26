@@ -5,8 +5,9 @@ description: Find what takes disk space on macOS and Linux and propose cleanups 
 
 # venik: disk usage analysis and cleanup suggestions (macOS and Linux)
 
-`venik` is a read-only analyzer. It never deletes anything; you propose,
-the user decides. Every command supports `--json`: prefer it and parse the
+Scans and suggestions are read-only. Use `venik codex analyze` or
+`venik claude analyze` to estimate inline image savings. The separate
+`strip-images --apply` command rewrites transcripts and creates backups. Every command supports `--json`: prefer it and parse the
 output instead of scraping text.
 
 ## Workflow

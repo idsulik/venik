@@ -106,15 +106,20 @@ func TestAISessions(t *testing.T) {
 	if err := os.Chtimes(filepath.Join(codex, "rollout-1.jsonl"), old, old); err != nil {
 		t.Fatal(err)
 	}
+	compressed := filepath.Join(codex, "rollout-2.jsonl.zst")
+	st.File(t, compressed, 5000)
+	if err := os.Chtimes(compressed, old, old); err != nil {
+		t.Fatal(err)
+	}
 	got := check(t, AISessions{}, env)
 	cl, ok := got["ai-cli-sessions:claude-code"]
 	if !ok || cl.Safety != suggest.Review || !strings.Contains(cl.Facts[0].Value, "2 transcripts") {
 		t.Fatalf("claude: %v %+v", keys(got), cl)
 	}
-	if !strings.Contains(cl.Commands[0], "-name '*.jsonl' -mtime +30 -delete") || cl.Size <= 0 || cl.Reclaimable == nil {
+	if !strings.Contains(cl.Commands[0], "venik claude analyze --older-than 720h0m0s") || cl.Size <= 0 || cl.Reclaimable == nil {
 		t.Errorf("claude command/size: %+v", cl)
 	}
-	if s, ok := got["ai-cli-sessions:codex"]; !ok || !strings.Contains(s.Facts[0].Value, "1 transcripts") {
+	if s, ok := got["ai-cli-sessions:codex"]; !ok || !strings.Contains(s.Facts[0].Value, "2 transcripts") || !strings.Contains(s.Commands[0], "venik codex analyze") {
 		t.Errorf("codex: %+v", s)
 	}
 	// a longer threshold leaves nothing

@@ -75,6 +75,15 @@
     "command": "go clean -modcache"
   },
   {
+    "id": "unreal-zen-storage",
+    "title": "Unreal Engine Zen storage",
+    "platforms": ["darwin"],
+    "paths": ["~/Library/Application Support/Epic/UnrealEngine/Common/Zen/Data"],
+    "safety": "review",
+    "why": "Zen stores local derived data and may also hold cooked output for multiple projects. Rebuilding can take a long time.",
+    "how": "Prefer Zen's automatic garbage collection. Before resetting local storage, verify all cooked output can be rebuilt, close Unreal Editor and build tools, and confirm zenserver has stopped. Never delete individual files from the store."
+  },
+  {
     "id": "gradle-caches",
     "title": "Gradle caches",
     "paths": ["~/.gradle/caches"],

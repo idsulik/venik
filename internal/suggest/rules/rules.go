@@ -23,6 +23,8 @@ func All() []suggest.Rule {
 		BrewOrphans{},
 		&AppLeftovers{},
 		ProjectDeps{},
+		unrealProject{"unreal-intermediate", "Intermediate", "Unreal Engine intermediate build files", "Regenerate project files and rebuild after cleaning."},
+		unrealProject{"unreal-derived-data-cache", "DerivedDataCache", "Unreal Engine derived data cache", "Unreal regenerates derived assets and shaders on demand, so the next load may be slow."},
 		Docker{},
 		Android{},
 		CodeSignClones{},

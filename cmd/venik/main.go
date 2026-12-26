@@ -21,7 +21,7 @@ func main() {
 		SilenceErrors:     true,
 		PersistentPreRunE: loadConfig,
 	}
-	root.AddCommand(newMenuCmd(), newScanCmd(), newSnapshotsCmd(), newGrowthCmd(), newStatusCmd(), newSuggestCmd(), newWatchCmd(), newScheduleCmd())
+	root.AddCommand(newSessionsCmd("codex"), newSessionsCmd("claude"), newMenuCmd(), newScanCmd(), newSnapshotsCmd(), newGrowthCmd(), newStatusCmd(), newSuggestCmd(), newWatchCmd(), newScheduleCmd())
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "venik:", err)
 		os.Exit(1)

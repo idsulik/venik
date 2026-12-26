@@ -306,7 +306,7 @@ func printSuggestions(w io.Writer, st render.Style, groups []viewGroup, rep *sug
 	if len(bad) > 0 {
 		fmt.Fprintln(w, st.Yellow("Rules with problems: ")+strings.Join(bad, "; "))
 	}
-	fmt.Fprintln(w, st.Dim("Details: venik suggest show <#> · commands: venik suggest --commands · venik never deletes anything"))
+	fmt.Fprintln(w, st.Dim("Details: venik suggest show <#> · commands: venik suggest --commands · suggestions are read-only"))
 }
 
 type factCols struct {
