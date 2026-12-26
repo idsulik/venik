@@ -70,18 +70,21 @@ func TestDeclarativeAggregate(t *testing.T) {
 func TestDeclarativeEachMatchOlderThan(t *testing.T) {
 	env := st.Env(t, &st.Runner{})
 	tmp := filepath.Join(env.Root, "private", "tmp")
-	st.File(t, filepath.Join(tmp, "old run", "f"), 5000)
-	st.File(t, filepath.Join(tmp, "fresh", "f"), 5000)
+	// Allocated space includes directory blocks. Keep the cutoff well above
+	// the space needed for a tiny file and its parent on Linux.
+	const large = 256 << 10
+	st.File(t, filepath.Join(tmp, "old run", "f"), large)
+	st.File(t, filepath.Join(tmp, "fresh", "f"), large)
 	st.File(t, filepath.Join(tmp, "old-small", "f"), 10)
 	st.Age(t, filepath.Join(tmp, "old run"), 30*day)
 	st.Age(t, filepath.Join(tmp, "old-small"), 30*day)
 	userTmp := filepath.Join(env.Home, "T")
-	st.File(t, filepath.Join(userTmp, "old run", "g"), 8000) // same base name: unique id
+	st.File(t, filepath.Join(userTmp, "old run", "g"), large) // same base name: unique id
 	st.Age(t, filepath.Join(userTmp, "old run"), 10*day)
 	st.SetVar(env, "TMPDIR", userTmp+"/")
 
 	r := parseOne(t, `{"id":"stale","title":"Stale","paths":["/private/tmp/*","$TMPDIR/*"],"older_than":"7d",
-		"min_size":"5K","each_match":true,"safety":"review","why":"w","how":"rm -rf {path}"}`)
+		"min_size":"128K","each_match":true,"safety":"review","why":"w","how":"rm -rf {path}"}`)
 	got, err := r.Check(context.Background(), env)
 	if err != nil {
 		t.Fatal(err)
