@@ -38,3 +38,36 @@ or notarize the app.
 
 Plain `make build`, Homebrew and existing scheduled jobs using the standalone
 binary still use AppleScript. Running `make build` replaces the paired CLI.
+
+### Existing launchd jobs on macOS 13+
+
+The menu and background checks have independent lifetimes. Launch at Login
+only starts the menu. Check the first argument of each existing
+`~/Library/LaunchAgents/com.venik.*.plist` to see which CLI sends alerts.
+
+For a private local installation, build a fresh app with `make macos`, then
+embed the two Venik plists before signing the app again. The optional second
+argument to the Python script selects a directory of saved original plists.
+
+```sh
+python3 macos/bundle-agents.py Venik.app
+codesign --force --sign - Venik.app
+codesign --verify --deep --strict Venik.app
+```
+
+This copy includes personal paths and schedules. Keep it local. Move it to
+its final location before registration. For example, with the app installed
+in `~/Applications`, run the following for each imported job (watch or snapshot).
+
+```sh
+app="$HOME/Applications/Venik.app/Contents/MacOS/Venik"
+"$app" --agent register watch
+"$app" --agent status watch
+```
+
+Registration can immediately run a check. Once the service is enabled, verify
+`launchctl print gui/$(id -u)/io.github.idsulik.venik.watch`, unload the old
+`com.venik.watch` job with launchctl bootout and move its plist out of
+LaunchAgents to prevent duplicate alerts. Repeat for snapshot. To revert,
+use `"$app" --agent unregister watch` (or snapshot), restore the original
+plist and bootstrap it. Unregister bundled jobs before replacing the app.

@@ -20,7 +20,7 @@ func Notify(title, message string) error {
 		if err != nil {
 			return err
 		}
-		helper := filepath.Join(filepath.Dir(exe), companion, "Contents", "MacOS", "Venik")
+		helper := notificationExecutable(exe, companion)
 		return notifyApp(helper, title, message)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -32,6 +32,16 @@ func Notify(title, message string) error {
 		title, message,
 	}
 	return exec.CommandContext(ctx, "osascript", script...).Run()
+}
+
+// make macos ships the same binary next to the app and in Contents/Helpers.
+func notificationExecutable(exe, app string) string {
+	dir := filepath.Dir(exe)
+	contents := filepath.Dir(dir)
+	if filepath.Base(dir) == "Helpers" && filepath.Base(contents) == "Contents" {
+		return filepath.Join(contents, "MacOS", "Venik")
+	}
+	return filepath.Join(dir, app, "Contents", "MacOS", "Venik")
 }
 
 // Allow time for the first macOS permission prompt.

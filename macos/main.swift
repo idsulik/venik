@@ -251,6 +251,31 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNoti
 
 let app = NSApplication.shared
 let args = CommandLine.arguments
+if args.count == 4 && args[1] == "--agent" {
+    guard #available(macOS 13, *), ["watch", "snapshot"].contains(args[3]) else { exit(2) }
+    let service = SMAppService.agent(plistName: "io.github.idsulik.venik.\(args[3]).plist")
+    do {
+        switch args[2] {
+        case "register":
+            if service.status == .notRegistered || service.status == .notFound { try service.register() }
+        case "unregister":
+            if service.status != .notRegistered { try service.unregister() }
+        case "status": break
+        default: exit(2)
+        }
+        switch service.status {
+        case .enabled: print("enabled")
+        case .requiresApproval: print("requires approval")
+        case .notRegistered: print("not registered")
+        case .notFound: print("not found")
+        @unknown default: print("unknown")
+        }
+        exit(0)
+    } catch {
+        fputs("\(error)\n", stderr)
+        exit(1)
+    }
+}
 if args.count == 4 && args[1] == "--notify" {
     // A CLI alert must work even when the menu bar is closed.
     notify(title: args[2], body: args[3]) { error in

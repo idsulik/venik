@@ -24,3 +24,11 @@ exit 1
 		t.Fatalf("expected helper error, got %v", err)
 	}
 }
+
+func TestNotificationExecutable(t *testing.T) {
+	for _, exe := range []string{"/Applications/venik", "/Applications/Venik.app/Contents/Helpers/venik"} {
+		if got := notificationExecutable(exe, "Venik.app"); got != "/Applications/Venik.app/Contents/MacOS/Venik" {
+			t.Errorf("%s: unexpected notifier %s", exe, got)
+		}
+	}
+}
